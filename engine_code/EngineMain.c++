@@ -2,6 +2,9 @@
 #define GLM_FORCE_RADIANS
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #include <memory>
+#include <unordered_map>
+#include <unordered_set>
+#include <cstdint>
 #include <chrono>
 #include <functional>
 #include <glm/glm.hpp>
@@ -23,6 +26,7 @@
 #include "EngineBuffer.hpp"
 #include "EngineSceen.hpp"
 #include "EngineMain.hpp"
+#include "EngineCollision.hpp"
 namespace engine{
     float EngineMain::defultLight = -1;
     bool EngineMain::fpsLimited = false;
@@ -42,6 +46,27 @@ namespace engine{
     }
     EngineMain::~EngineMain(){}
     EngineMain* EngineMain::GetSelf(){return this;}
+    namespace{
+        struct Cell{
+            int x,y,z;
+            bool operator==(const Cell& other)const{return x==other.x&&y==other.y&&z==other.z;}
+        };
+        struct CellHash{
+            size_t operator()(const Cell& c)const{
+                size_t h=std::hash<int>{}(c.x);
+                h^=std::hash<int>{}(c.y)+0x9e3779b9+(h<<6)+(h>>2);
+                h^=std::hash<int>{}(c.z)+0x9e3779b9+(h<<6)+(h>>2);
+                return h;
+            }
+        };
+        Cell GetCell(const glm::vec3& position,float size){
+            return{
+                static_cast<int>(std::floor(position.x/size)),
+                static_cast<int>(std::floor(position.y/size)),
+                static_cast<int>(std::floor(position.z/size))
+            };
+        }
+    }
     void EngineMain::run(){
         std::vector<std::unique_ptr<EngineBuffer>> uboBuffers(EngineSwapChain::MAX_FRAMES_IN_FLIGHT);
         for(int i = 0; i < uboBuffers.size(); i++){
@@ -70,12 +95,14 @@ namespace engine{
         KeyboardMovementController engineController{};
         try{SetInitialMethods();}catch(std::string e){};
         auto currentTime = std::chrono::high_resolution_clock::now();
-        if(startMethods.size() > 0) for(std::function<void()> method : startMethods) method();
+        std::cout<<"1"<<std::endl;
+        std::cout<<"2"<<std::endl;
         InputController::window = engineWindow.getGLFWwindow();
         int fps = 0;
         int oldFps;
         int framesLeftInSecond;
         float oldTime;
+        bool firstFrame = true;
         while(!engineWindow.shouldClose()){
             glfwPollEvents();
             fps++;
@@ -91,7 +118,11 @@ namespace engine{
                 fps = 0;
                 if(fpsLimited) framesLeftInSecond = fpsMax;
             }
-            cameraController.moveInPlaneXZ(engineWindow.getGLFWwindow(), frameTime, *EngineCamera::mainCamera->viewerObject);
+            if(EngineCamera::mainCamera != nullptr) cameraController.moveInPlaneXZ(engineWindow.getGLFWwindow(), frameTime, *EngineCamera::mainCamera->viewerObject);
+            if(firstFrame){
+                if(startMethods.size() > 0) for(std::function<void()> method : startMethods) method();
+                firstFrame = false;
+            }
             if(updateMethods.size() > 0) for(std::function<void()> method : updateMethods) method();
             InputController::CallKeyMethods();
             if(EngineCamera::mainCamera != nullptr) EngineCamera::mainCamera->setViewYXZ(EngineCamera::mainCamera->viewerObject->transform.translation, EngineCamera::mainCamera->viewerObject->transform.rotation);
@@ -112,11 +143,46 @@ namespace engine{
                     if(EngineCamera::mainCamera->twoDementional) ubo.projectionView = EngineCamera::mainCamera->getOrthographic() * EngineCamera::mainCamera->getView();
                     else ubo.projectionView = EngineCamera::mainCamera->getProjection() * EngineCamera::mainCamera->getView();
                 }
-                if(gameObjects.size() > 0){
+                if(gameObjects.size()>0){
                     EnginePhysics::DictateGravity(gameObjects);
-                    EnginePhysics::DictateVelocity(gameObjects, oldFps);
-                    EnginePhysics::ApplyVelocity(gameObjects, oldFps);
-                } 
+                    EnginePhysics::DictateVelocity(gameObjects,oldFps);
+                    EnginePhysics::ApplyVelocity(gameObjects,oldFps);
+                    constexpr float CELL_SIZE=50.f;
+                    constexpr int CELL_RADIUS=2;
+                    std::unordered_map<Cell,std::vector<EngineGameObject*>,CellHash> spatialGrid;
+                    spatialGrid.reserve(gameObjects.size());
+                    for(EngineGameObject* object:gameObjects){
+                        if(!object||!object->model)continue;
+                        Cell cell=GetCell(object->transform.translation,CELL_SIZE);
+                        spatialGrid[cell].push_back(object);
+                    }
+                    std::vector<std::pair<EngineGameObject*,EngineGameObject*>> collisionPairs;
+                    for(const auto& [cell,objects]:spatialGrid){
+                        for(int x=-CELL_RADIUS;x<=CELL_RADIUS;x++)
+                            for(int y=-CELL_RADIUS;y<=CELL_RADIUS;y++)
+                                for(int z=-CELL_RADIUS;z<=CELL_RADIUS;z++){
+                                    Cell neighbor{cell.x+x,cell.y+y,cell.z+z};
+                                    if(neighbor.x<cell.x||(neighbor.x==cell.x&&neighbor.y<cell.y)||(neighbor.x==cell.x&&neighbor.y==cell.y&&neighbor.z<cell.z))continue;
+                                    auto it=spatialGrid.find(neighbor);
+                                    if(it==spatialGrid.end())continue;
+                                    if(x==0&&y==0&&z==0){
+                                        for(size_t i=0;i<objects.size();i++)
+                                            for(size_t j=i+1;j<objects.size();j++)
+                                                collisionPairs.emplace_back(objects[i],objects[j]);
+                                    }else{
+                                        for(EngineGameObject* object:objects)
+                                            for(EngineGameObject* collider:it->second)
+                                                collisionPairs.emplace_back(object,collider);
+                                    }
+                                }
+                    }
+                    EngineCollision::PrepareFrame(gameObjects);
+                    auto collisions=EngineCollision::CheckCollisionsParallel(collisionPairs);
+                    for(const auto& [object,collider]:collisions){
+                        EngineCollision::DealWithCollision(object,collider);
+                        EngineCollision::DealWithCollision(collider,object);
+                    }
+                }
                 uboBuffers[frameIndex]->writeToBuffer(&ubo);
                 uboBuffers[frameIndex]->flush();
                 engineRenderer.beginSwapChainRenderPass(commandBuffer);

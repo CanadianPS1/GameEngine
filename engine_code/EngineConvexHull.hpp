@@ -11,6 +11,7 @@ namespace engine{
 		public:
 			std::vector<glm::vec3> vertices;
 			std::vector<HullFace> faces;
+			std::vector<std::vector<uint32_t>> adjacency;
 			void Generate(const std::vector<glm::vec3>& points);
 	};
 }

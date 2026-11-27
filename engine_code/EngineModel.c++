@@ -163,7 +163,7 @@ namespace engine{
     void EngineModel::Builder::loadModel(const std::string &filepath){
         auto extension = std::filesystem::path(filepath).extension().string();
         std::transform(extension.begin(),extension.end(),extension.begin(),[](unsigned char c){return std::tolower(c);});
-        if(std::filesystem::path(filepath).extension() == ".png"){
+        if(extension == ".png"){
             vertices.clear();
             indices.clear();
             textures.clear();
@@ -226,9 +226,10 @@ namespace engine{
             if(modelPrimitive.indexCount > 0) primitives.push_back(modelPrimitive);
             std::vector<glm::vec3> positions;
             positions.reserve(modelPrimitive.vertexCount);
-            for(uint32_t i = modelPrimitive.firstVertex; i < modelPrimitive.firstVertex + modelPrimitive.vertexCount; i++)
+            for(uint32_t i = 0; i < modelPrimitive.vertexCount; i++)
                 positions.push_back(vertices[i].position);
             modelPrimitive.convexHull.Generate(positions);
+            if(modelPrimitive.indexCount > 0) primitives.push_back(std::move(modelPrimitive));
             return;
         }
         fastgltf::Parser parser;
@@ -322,12 +323,11 @@ namespace engine{
                     float radius = glm::length(maxBounds - center);
                     modelPrimitive.batchBounds.push_back({glm::vec4(center, radius)});
                 }
-                primitives.push_back(modelPrimitive);
                 std::vector<glm::vec3> positions;
                 positions.reserve(modelPrimitive.vertexCount);
-                for(uint32_t i = modelPrimitive.firstVertex; i < modelPrimitive.firstVertex + modelPrimitive.vertexCount; i++)
-                    positions.push_back(vertices[i].position);
+                for(uint32_t i = modelPrimitive.firstVertex; i < modelPrimitive.firstVertex + modelPrimitive.vertexCount; i++) positions.push_back(vertices[i].position);
                 modelPrimitive.convexHull.Generate(positions);
+                primitives.push_back(std::move(modelPrimitive));
             }
         }
     }

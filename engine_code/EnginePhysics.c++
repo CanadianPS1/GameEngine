@@ -28,8 +28,6 @@ namespace engine{
     void EnginePhysics::ApplyVelocity(std::vector<EngineGameObject*>& sceen, int &fps){
         for(EngineGameObject* object : sceen){
             if(!object->usesPhysics || fps == 0) continue;
-            std::cout<<"velocity: "<<object->yVelocity<<std::endl;
-            std::cout<<"location: "<<object->transform.translation.y<<std::endl;
             object->transform.translation = {
                 object->transform.translation.x + object->xVelocity,
                 object->transform.translation.y + object->yVelocity,
