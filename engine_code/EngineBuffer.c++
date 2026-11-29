@@ -1,6 +1,6 @@
-#include "EngineBuffer.hpp"
 #include <cassert>
 #include <cstring>
+#include "EngineBuffer.hpp"
 namespace engine{
     VkDeviceSize EngineBuffer::getAlignment(VkDeviceSize instanceSize, VkDeviceSize minOffsetAlignment) {
         if(minOffsetAlignment > 0) return (instanceSize + minOffsetAlignment - 1) & ~(minOffsetAlignment - 1);

@@ -20,8 +20,7 @@ namespace engine{
         else{ 
             std::shared_ptr<EngineSwapChain> oldSwapChain = std::move(engineSwapChain);
             engineSwapChain = std::make_unique<EngineSwapChain>(engineDevice, extent, oldSwapChain);
-            if(!oldSwapChain->compareSwapFormats(*engineSwapChain.get())) 
-                throw std::runtime_error("Swap chain image (or depth) format has changed");
+            if(!oldSwapChain->compareSwapFormats(*engineSwapChain.get())) throw std::runtime_error("Swap chain image (or depth) format has changed");
         }
     }
     void EngineRenderer::createCommandBuffers(){
@@ -45,28 +44,23 @@ namespace engine{
             recreateSwapChain();
             return nullptr;
         }
-        if(result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
-            throw std::runtime_error("failed to aquire swap chain image");
+        if(result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) throw std::runtime_error("failed to aquire swap chain image");
         isFrameStarted = true;
         auto commandBuffer = getCurrentCommandBuffer();
         VkCommandBufferBeginInfo beginInfo{};
         beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-        if(vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS)
-            throw std::runtime_error("failed to begin recording command buffer");
+        if(vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS) throw std::runtime_error("failed to begin recording command buffer");
         return commandBuffer;
     }
     void EngineRenderer::endFrame(){
         assert(isFrameStarted && "cannot call end frame while frame is not in progress");
         auto commandBuffer = getCurrentCommandBuffer();
-        if(vkEndCommandBuffer(commandBuffer) != VK_SUCCESS)
-            throw std::runtime_error("failed to crecord command buffer");
+        if(vkEndCommandBuffer(commandBuffer) != VK_SUCCESS) throw std::runtime_error("failed to crecord command buffer");
         auto result = engineSwapChain->submitCommandBuffers(&commandBuffer,&currentImageIndex);
         if(result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || engineWindow.wasWindowResized()){
             engineWindow.resetWindowResizedFlag();
             recreateSwapChain();
         }
-        // if(result != VK_SUCCESS)
-        //     throw std::runtime_error("failed to present swap chain image");
         isFrameStarted = false;
         currentFrameIndex = (currentFrameIndex + 1) % EngineSwapChain::MAX_FRAMES_IN_FLIGHT;
     }
@@ -79,7 +73,6 @@ namespace engine{
         renderPassInfo.framebuffer = engineSwapChain->getFrameBuffer(currentImageIndex);
         renderPassInfo.renderArea.offset = {0,0};
         renderPassInfo.renderArea.extent = engineSwapChain->getSwapChainExtent();
-
         std::array<VkClearValue, 2> clearValues{};
         clearValues[0].color = {0.01f, 0.01f, 0.01f, 1.0f};
         clearValues[1].depthStencil = {1.0f, 0};

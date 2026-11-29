@@ -14,8 +14,7 @@ namespace engine{
             const glm::mat4& getOrthographic() const {return orthographic;} 
             const glm::mat4& getProjection() const {return projectionMatrix;}
             const glm::mat4& getView() const {return viewMatrix;}
-            static EngineCamera* CreateCamera(bool twoDementional, glm::vec3 position, glm::vec3 target, glm::vec3 rotation,
-                float fealdOfView, float nearClipingPlain, float farClipingPlain);
+            static EngineCamera* CreateCamera(bool twoDementional, glm::vec3 position, glm::vec3 target, glm::vec3 rotation, float fealdOfView, float nearClipingPlain, float farClipingPlain);
             static EngineCamera* mainCamera;
             static void SetMainCamera(EngineCamera* camera);
             bool twoDementional;

@@ -91,7 +91,7 @@ namespace engine{
 	void ConvexHull::Generate(const std::vector<glm::vec3>& input){
 		vertices.clear();
 		faces.clear();
-        adjacency.clear();
+		adjacency.clear();
 		if(input.size()<4)return;
 		glm::vec3 minimum(std::numeric_limits<float>::max());
 		glm::vec3 maximum(std::numeric_limits<float>::lowest());
@@ -218,20 +218,6 @@ namespace engine{
 			}
 			hull=std::move(remaining);
 		}
-        adjacency.resize(vertices.size());
-        for(const auto& face:faces){
-            auto addEdge=[&](uint32_t a,uint32_t b){
-                adjacency[a].push_back(b);
-                adjacency[b].push_back(a);
-            };
-            addEdge(face.a,face.b);
-            addEdge(face.b,face.c);
-            addEdge(face.c,face.a);
-        }
-        for(auto& neighbors:adjacency){
-            std::sort(neighbors.begin(),neighbors.end());
-            neighbors.erase(std::unique(neighbors.begin(),neighbors.end()),neighbors.end());
-        }
 		std::vector<uint32_t> remap(points.size(),UINT32_MAX);
 		for(const auto& face:hull)
 			for(uint32_t index:{face.a,face.b,face.c})
@@ -240,6 +226,21 @@ namespace engine{
 					vertices.push_back(points[index]);
 				}
 		faces.reserve(hull.size());
-		for(const auto& face:hull)faces.push_back({remap[face.a],remap[face.b],remap[face.c],face.normal});
+		for(const auto& face:hull)
+			faces.push_back({remap[face.a],remap[face.b],remap[face.c],face.normal});
+		adjacency.resize(vertices.size());
+		for(const auto& face:faces){
+			auto addEdge=[&](uint32_t a,uint32_t b){
+				adjacency[a].push_back(b);
+				adjacency[b].push_back(a);
+			};
+			addEdge(face.a,face.b);
+			addEdge(face.b,face.c);
+			addEdge(face.c,face.a);
+		}
+		for(auto& neighbors:adjacency){
+			std::sort(neighbors.begin(),neighbors.end());
+			neighbors.erase(std::unique(neighbors.begin(),neighbors.end()),neighbors.end());
+		}
 	}
 }

@@ -1,6 +1,4 @@
 #include <GLFW/glfw3.h>
-#include <string>
-#include <iostream>
 #include "EngineInputController.hpp"
 namespace engine{
     GLFWwindow* InputController::window = nullptr;

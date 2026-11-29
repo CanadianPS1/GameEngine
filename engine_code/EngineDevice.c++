@@ -1,11 +1,9 @@
-#include "EngineDevice.hpp"
-// std headers
+#include <set>
 #include <cstring>
 #include <iostream>
-#include <set>
 #include <unordered_set>
+#include "EngineDevice.hpp"
 namespace engine {
-    // local callback functions
     static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity, VkDebugUtilsMessageTypeFlagsEXT messageType,
     const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData, void *pUserData){
         std::cerr << "validation layer: " << pCallbackData->pMessage << std::endl;
@@ -21,7 +19,6 @@ namespace engine {
         auto func = (PFN_vkDestroyDebugUtilsMessengerEXT)vkGetInstanceProcAddr(instance,"vkDestroyDebugUtilsMessengerEXT");
         if(func != nullptr) func(instance, debugMessenger, pAllocator);
     }
-    // class member functions
     EngineDevice::EngineDevice(EngineWindow &window) : window{window}{
         createInstance();
         setupDebugMessenger();
@@ -218,20 +215,17 @@ namespace engine {
         if(enableValidationLayers) extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
         return extensions;
     }
-
     void EngineDevice::hasGflwRequiredInstanceExtensions(){
         uint32_t extensionCount = 0;
         vkEnumerateInstanceExtensionProperties(nullptr, &extensionCount, nullptr);
         std::vector<VkExtensionProperties> extensions(extensionCount);
         vkEnumerateInstanceExtensionProperties(nullptr, &extensionCount, extensions.data());
         std::unordered_set<std::string> available;
-        for(const auto &extension : extensions){
+        for(const auto &extension : extensions)
             available.insert(extension.extensionName);
-        }
         auto requiredExtensions = getRequiredExtensions();
-        for(const auto &required : requiredExtensions){
+        for(const auto &required : requiredExtensions)
             if(available.find(required) == available.end()) throw std::runtime_error("Missing required glfw extension");
-        }
     }
     bool EngineDevice::checkDeviceExtensionSupport(VkPhysicalDevice device){
         uint32_t extensionCount;
@@ -299,9 +293,8 @@ namespace engine {
     uint32_t EngineDevice::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties) {
         VkPhysicalDeviceMemoryProperties memProperties;
         vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memProperties);
-        for(uint32_t i = 0; i < memProperties.memoryTypeCount; i++){
+        for(uint32_t i = 0; i < memProperties.memoryTypeCount; i++)
             if((typeFilter & (1 << i)) && (memProperties.memoryTypes[i].propertyFlags & properties) == properties) return i;
-        }
         throw std::runtime_error("failed to find suitable memory type!");
     }
     void EngineDevice::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties, VkBuffer &buffer, VkDeviceMemory &bufferMemory){

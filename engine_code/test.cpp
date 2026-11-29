@@ -7,11 +7,11 @@ namespace engine{
     EngineGameObject* forest;
     void start(){
         Sceen sceen1("sceen1");
-        forest = sceen1.CreateObject("mesh", "../assets/scenes/Forest.glb", "Forest", 
+        forest = sceen1.CreateObject("mesh", "../assets/scenes/Block.glb", "Forest", 
             glm::vec3{0.0f, 7.0f, 13.f}, glm::vec3{0.5f, 0.5f, 0.5f}, glm::vec3{0.f,0.f,3.14159f});
         
         EngineGameObject* forest2 = sceen1.CreateObject("mesh", "../assets/scenes/Forest.glb", "Forest2", 
-            glm::vec3{10.0f, 7.0f, 13.f}, glm::vec3{0.5f, 0.5f, 0.5f}, glm::vec3{0.f,0.f,3.14159f});
+            glm::vec3{5.0f, 20.0f, 13.f}, glm::vec3{0.5f, 0.5f, 0.5f}, glm::vec3{0.f,0.f,3.14159f});
         forest->CreateSquareHitbox(0, 5, 5, 2);
         EngineMain::LoadGameObjects(sceen1);
         EngineCamera* camera = EngineCamera::CreateCamera(0, glm::vec3(-1.f, -2.f, 2.f), 

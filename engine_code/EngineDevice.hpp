@@ -1,8 +1,7 @@
 #pragma once
-#include "EngineWindow.hpp"
-// std lib headers
 #include <vector>
 #include <vulkan/vulkan_core.h>
+#include "EngineWindow.hpp"
 namespace engine{
     struct SwapChainSupportDetails{
         VkSurfaceCapabilitiesKHR capabilities;

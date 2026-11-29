@@ -1,7 +1,6 @@
-#include "EngineMain.hpp"
 #include <cstdlib>
-#include <stdexcept>
 #include <iostream>
+#include "EngineMain.hpp"
 int main(){
     engine::EngineMain app{};
     try{

@@ -1,6 +1,6 @@
-#include "KeyboardMovementController.hpp"
 #include <glm/geometric.hpp>
 #include <limits>
+#include "KeyboardMovementController.hpp"
 namespace engine{
     void KeyboardMovementController::moveInPlaneXZ(GLFWwindow* window, float dt, EngineGameObject &gameObject){
         glm::vec3 rotate{0};
@@ -23,7 +23,5 @@ namespace engine{
         if(glfwGetKey(window, keys.moveUp) == GLFW_PRESS) moveDir += upDir;
         if(glfwGetKey(window, keys.moveDown) == GLFW_PRESS) moveDir -= upDir;
         if(glm::dot(moveDir, moveDir) > std::numeric_limits<float>::epsilon()) gameObject.transform.translation += moveSpeed * dt * glm::normalize(moveDir);
-        //std::cout<<"X: "<<std::to_string(tileLocalX)<<"\nZ: "<<std::to_string(tileLocalZ)<<std::endl;
-        
     }
 }

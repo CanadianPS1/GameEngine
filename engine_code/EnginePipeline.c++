@@ -1,10 +1,9 @@
-#include "EnginePipeline.hpp"
 #include <fstream>
 #include <stdexcept>
-#include <iostream>
 #include <vulkan/vulkan_core.h>
 #include <cassert>
 #include "EngineModel.hpp"
+#include "EnginePipeline.hpp"
 namespace engine{
     EnginePipeline::EnginePipeline(EngineDevice &device, const std::string& vertFilepath, const std::string& fragFilepath, const PipelineConfigInfo& configInfo) : engineDevice{device}{
         createGraphicsPipeline(vertFilepath, fragFilepath, configInfo);
@@ -56,7 +55,6 @@ namespace engine{
         shaderStages[1].flags = 0;
         shaderStages[1].pNext = nullptr;
         shaderStages[1].pSpecializationInfo = nullptr;
-
         auto bindingDescriptions = EngineModel::Vertex::getBindingDescriptions();
         auto attributeDescriptions = EngineModel::Vertex::getAttributeDescriptions();
         VkPipelineVertexInputStateCreateInfo vertexInputInfo{};
@@ -65,7 +63,6 @@ namespace engine{
         vertexInputInfo.vertexBindingDescriptionCount = static_cast<uint32_t>(bindingDescriptions.size());
         vertexInputInfo.pVertexAttributeDescriptions = attributeDescriptions.data();
         vertexInputInfo.pVertexBindingDescriptions = bindingDescriptions.data();
-
         VkGraphicsPipelineCreateInfo pipelineInfo{};
         pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
         pipelineInfo.stageCount = 2;

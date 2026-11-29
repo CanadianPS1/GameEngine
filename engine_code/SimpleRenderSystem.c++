@@ -1,17 +1,15 @@
-#include "SimpleRenderSystem.hpp"
-#include <vector>
 #define GLM_FORCE_RADIANS
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #include <glm/glm.hpp>
+#include <memory>
+#include <vector>
+#include <algorithm>
+#include <stdexcept>
+#include <GLFW/glfw3.h>
+#include <vulkan/vulkan_core.h>
+#include <glm/gtc/constants.hpp>
 #include "SimpleRenderSystem.hpp"
 #include "EnginePipeline.hpp"
-#include <GLFW/glfw3.h>
-#include <memory>
-#include <stdexcept>
-#include <algorithm>
-#include <vulkan/vulkan_core.h>
-#include <stdexcept>
-#include <glm/gtc/constants.hpp>
 namespace engine{
     struct SimplePushConstantData{
         glm::mat4 modelMatrix{1.f};
@@ -126,7 +124,8 @@ namespace engine{
             for(auto* obj : gameObjects){
                 if(!obj->visible || !obj->model) continue;
                 VkDescriptorSet meshSet = obj->model->getMeshDescriptorSet();
-                vkCmdBindDescriptorSets(frameInfo.commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, 2, 1, &meshSet, 0, nullptr);            SimplePushConstantData push{};
+                vkCmdBindDescriptorSets(frameInfo.commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, 2, 1, &meshSet, 0, nullptr);            
+                SimplePushConstantData push{};
                 push.modelMatrix = obj->transform.mat4();
                 push.normalMatrix = obj->transform.normalMatrix();
                 vkCmdPushConstants(frameInfo.commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT |
@@ -143,7 +142,7 @@ namespace engine{
                         pipelineLayout, 1, 1, &textureSet, 0, nullptr);
                     const auto& limits = engineDevice.getMeshShaderProperties();
                     uint32_t trianglesPerTask = std::min({85u,limits.maxMeshOutputVertices / 3,limits.maxMeshOutputPrimitives});
-                    if (trianglesPerTask == 0) throw std::runtime_error("Mesh shader limits are insufficient");
+                    if(trianglesPerTask == 0) throw std::runtime_error("Mesh shader limits are insufficient");
                     push.trianglesPerTask = trianglesPerTask;
                     vkCmdPushConstants(frameInfo.commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_TASK_BIT_EXT | VK_SHADER_STAGE_MESH_BIT_EXT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(SimplePushConstantData), &push);
                     uint32_t triangleCount = primitive.indexCount > 0 ? primitive.indexCount / 3 : primitive.vertexCount / 3;
@@ -155,13 +154,13 @@ namespace engine{
         for(auto* obj : twoDObjects){
             if(!obj->visible) continue;
             engineTwoDPipeline->bind(frameInfo.commandBuffer);
-            vkCmdBindDescriptorSets(frameInfo.commandBuffer,VK_PIPELINE_BIND_POINT_GRAPHICS,pipelineLayout,0,1,&frameInfo.globalDescriptorSet,0,nullptr);
+            vkCmdBindDescriptorSets(frameInfo.commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout,0 , 1, &frameInfo.globalDescriptorSet, 0, nullptr);
             SimplePushConstantData push{};
             push.modelMatrix = obj->transform.mat4();
             push.normalMatrix = obj->transform.normalMatrix();
-            vkCmdPushConstants(frameInfo.commandBuffer,pipelineLayout,VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_TASK_BIT_EXT | VK_SHADER_STAGE_MESH_BIT_EXT | VK_SHADER_STAGE_FRAGMENT_BIT,0,sizeof(SimplePushConstantData),&push);
+            vkCmdPushConstants(frameInfo.commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_TASK_BIT_EXT | VK_SHADER_STAGE_MESH_BIT_EXT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(SimplePushConstantData), &push);
             obj->model->bind(frameInfo.commandBuffer);
-            obj->model->draw(frameInfo.commandBuffer,pipelineLayout);
+            obj->model->draw(frameInfo.commandBuffer, pipelineLayout);
         }
     }
 }

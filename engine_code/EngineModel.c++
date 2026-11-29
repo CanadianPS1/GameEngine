@@ -1,12 +1,9 @@
-#include <algorithm>
 #include <filesystem>
 #include <cassert>
 #include <cstddef>
 #include <memory>
-#include <stdexcept>
 #include <algorithm>
 #include <stdexcept>
-#include <iostream>
 #include <vulkan/vulkan_core.h>
 #include <cstring>
 #define GLM_ENABLE_EXPERIMENTAL
@@ -92,7 +89,10 @@ namespace engine{
         VkDeviceSize bufferSize = sizeof(vertices[0]) * vertexCount;
         uint32_t vertexSize = sizeof(vertices[0]);
         EngineBuffer stagingBuffer{
-            engineDevice, vertexSize, vertexCount, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+            engineDevice, 
+            vertexSize, 
+            vertexCount,
+             VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
         };
         stagingBuffer.map();
@@ -226,8 +226,7 @@ namespace engine{
             if(modelPrimitive.indexCount > 0) primitives.push_back(modelPrimitive);
             std::vector<glm::vec3> positions;
             positions.reserve(modelPrimitive.vertexCount);
-            for(uint32_t i = 0; i < modelPrimitive.vertexCount; i++)
-                positions.push_back(vertices[i].position);
+            for(uint32_t i = 0; i < modelPrimitive.vertexCount; i++) positions.push_back(vertices[i].position);
             modelPrimitive.convexHull.Generate(positions);
             if(modelPrimitive.indexCount > 0) primitives.push_back(std::move(modelPrimitive));
             return;
@@ -279,7 +278,6 @@ namespace engine{
                         fastgltf::iterateAccessorWithIndex<fastgltf::math::fvec4>(asset, accessor, [&](auto c, std::size_t i){
                             vertices[baseVertex + i].color = {c.x() * color.x(), c.y() * color.y(), c.z() * color.z()};
                         });
-                    
                 }
                 fastgltf::iterateAccessorWithIndex<fastgltf::math::fvec3>(asset,positionAccessor,[&](auto pos,std::size_t i){
                     vertices[baseVertex + i].position = {pos.x(),pos.y(),pos.z()};
@@ -300,7 +298,6 @@ namespace engine{
                             uv.x(),
                             uv.y()};
                     });
-                
                 if(primitive.indicesAccessor.has_value())
                     fastgltf::iterateAccessor<std::uint32_t>(asset,asset.accessors[*primitive.indicesAccessor],[&](uint32_t index){
                         indices.push_back(baseVertex + index);
@@ -341,14 +338,20 @@ namespace engine{
         if(bounds.empty()) bounds.push_back(glm::vec4(0.f));
         VkDeviceSize bufferSize = sizeof(glm::vec4) * bounds.size();
         EngineBuffer stagingBuffer{
-            engineDevice, sizeof(glm::vec4), static_cast<uint32_t>(bounds.size()),
-            VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
+            engineDevice, 
+            sizeof(glm::vec4), 
+            static_cast<uint32_t>(bounds.size()),
+            VK_BUFFER_USAGE_TRANSFER_SRC_BIT, 
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
         };
         stagingBuffer.map();
         stagingBuffer.writeToBuffer(bounds.data());
         batchBoundsBuffer = std::make_unique<EngineBuffer>(
-            engineDevice, sizeof(glm::vec4), static_cast<uint32_t>(bounds.size()),
-            VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT
+            engineDevice, 
+            sizeof(glm::vec4), 
+            static_cast<uint32_t>(bounds.size()),
+            VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, 
+            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT
         );
         engineDevice.copyBuffer(stagingBuffer.getBuffer(), batchBoundsBuffer->getBuffer(), bufferSize);
     }
@@ -383,7 +386,10 @@ namespace engine{
         auto* decoded = stbi_load_from_memory(
             reinterpret_cast<const stbi_uc*>(bytes),
             static_cast<int>(size),
-            &texture.width, &texture.height, &channels, STBI_rgb_alpha
+            &texture.width, 
+            &texture.height, 
+            &channels, 
+            STBI_rgb_alpha
         );
         if(!decoded) throw std::runtime_error("Failed to decode texture");
         texture.pixels.assign(decoded, decoded + texture.width * texture.height * 4);

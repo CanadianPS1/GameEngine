@@ -2,9 +2,7 @@
 #include <GLFW/glfw3.h>
 #include <stdexcept>
 namespace engine{
-    EngineWindow::EngineWindow(int w, int h, std::string name) : width{w}, height{h}, windowName{name}{
-        initWindow();
-    }
+    EngineWindow::EngineWindow(int w, int h, std::string name) : width{w}, height{h}, windowName{name}{initWindow();}
     EngineWindow::~EngineWindow(){
         glfwDestroyWindow(window);
         glfwTerminate();

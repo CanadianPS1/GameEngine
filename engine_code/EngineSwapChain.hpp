@@ -5,7 +5,7 @@
 // std lib headers
 #include <vector>
 #include <memory>
-namespace engine {
+namespace engine{
     class EngineSwapChain{
         public:
             static constexpr int MAX_FRAMES_IN_FLIGHT = 2;
@@ -37,7 +37,6 @@ namespace engine {
             void createRenderPass();
             void createFramebuffers();
             void createSyncObjects();
-            // Helper functions
             VkSurfaceFormatKHR chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR> &availableFormats);
             VkPresentModeKHR chooseSwapPresentMode(const std::vector<VkPresentModeKHR> &availablePresentModes);
             VkExtent2D chooseSwapExtent(const VkSurfaceCapabilitiesKHR &capabilities);

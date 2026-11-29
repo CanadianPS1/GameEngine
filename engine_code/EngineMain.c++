@@ -3,8 +3,6 @@
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #include <memory>
 #include <unordered_map>
-#include <unordered_set>
-#include <cstdint>
 #include <chrono>
 #include <functional>
 #include <glm/glm.hpp>
@@ -95,14 +93,14 @@ namespace engine{
         KeyboardMovementController engineController{};
         try{SetInitialMethods();}catch(std::string e){};
         auto currentTime = std::chrono::high_resolution_clock::now();
-        std::cout<<"1"<<std::endl;
-        std::cout<<"2"<<std::endl;
         InputController::window = engineWindow.getGLFWwindow();
         int fps = 0;
         int oldFps;
         int framesLeftInSecond;
         float oldTime;
         bool firstFrame = true;
+        auto nextFrame=std::chrono::steady_clock::now();
+        const auto frameDuration=std::chrono::duration<double>(1.0/fpsMax);
         while(!engineWindow.shouldClose()){
             glfwPollEvents();
             fps++;
@@ -143,54 +141,52 @@ namespace engine{
                     if(EngineCamera::mainCamera->twoDementional) ubo.projectionView = EngineCamera::mainCamera->getOrthographic() * EngineCamera::mainCamera->getView();
                     else ubo.projectionView = EngineCamera::mainCamera->getProjection() * EngineCamera::mainCamera->getView();
                 }
-                if(gameObjects.size()>0){
+                if(!gameObjects.empty()){
                     EnginePhysics::DictateGravity(gameObjects);
-                    EnginePhysics::DictateVelocity(gameObjects,oldFps);
-                    EnginePhysics::ApplyVelocity(gameObjects,oldFps);
-                    constexpr float CELL_SIZE=50.f;
-                    constexpr int CELL_RADIUS=2;
-                    std::unordered_map<Cell,std::vector<EngineGameObject*>,CellHash> spatialGrid;
+                    EnginePhysics::DictateVelocity(gameObjects, frameTime);
+                    EnginePhysics::DictateAngularVelocity(gameObjects, frameTime);
+                    EnginePhysics::ApplyVelocity(gameObjects, frameTime);
+                    EnginePhysics::ApplyAngularVelocity(gameObjects, frameTime);
+                    constexpr float CELL_SIZE = 50.f;
+                    constexpr int CELL_RADIUS = 2;
+                    std::unordered_map<Cell, std::vector<EngineGameObject*>, CellHash> spatialGrid;
                     spatialGrid.reserve(gameObjects.size());
                     for(EngineGameObject* object:gameObjects){
-                        if(!object||!object->model)continue;
-                        Cell cell=GetCell(object->transform.translation,CELL_SIZE);
+                        if(!object || !object->model) continue;
+                        Cell cell = GetCell(object->transform.translation,CELL_SIZE);
                         spatialGrid[cell].push_back(object);
                     }
                     std::vector<std::pair<EngineGameObject*,EngineGameObject*>> collisionPairs;
-                    for(const auto& [cell,objects]:spatialGrid){
-                        for(int x=-CELL_RADIUS;x<=CELL_RADIUS;x++)
-                            for(int y=-CELL_RADIUS;y<=CELL_RADIUS;y++)
-                                for(int z=-CELL_RADIUS;z<=CELL_RADIUS;z++){
-                                    Cell neighbor{cell.x+x,cell.y+y,cell.z+z};
-                                    if(neighbor.x<cell.x||(neighbor.x==cell.x&&neighbor.y<cell.y)||(neighbor.x==cell.x&&neighbor.y==cell.y&&neighbor.z<cell.z))continue;
+                    for(const auto& [cell,objects] : spatialGrid){
+                        for(int x =- CELL_RADIUS; x <= CELL_RADIUS; x++)
+                            for(int y =- CELL_RADIUS; y <= CELL_RADIUS; y++)
+                                for(int z =- CELL_RADIUS; z <= CELL_RADIUS; z++){
+                                    Cell neighbor{cell.x + x, cell.y + y, cell.z + z};
+                                    if(neighbor.x < cell.x || (neighbor.x == cell.x && neighbor.y < cell.y)|| (neighbor.x == cell.x && 
+                                    neighbor.y == cell.y && neighbor.z < cell.z))continue;
                                     auto it=spatialGrid.find(neighbor);
-                                    if(it==spatialGrid.end())continue;
-                                    if(x==0&&y==0&&z==0){
-                                        for(size_t i=0;i<objects.size();i++)
-                                            for(size_t j=i+1;j<objects.size();j++)
-                                                collisionPairs.emplace_back(objects[i],objects[j]);
-                                    }else{
-                                        for(EngineGameObject* object:objects)
-                                            for(EngineGameObject* collider:it->second)
-                                                collisionPairs.emplace_back(object,collider);
-                                    }
+                                    if(it == spatialGrid.end())continue;
+                                    if(x == 0 && y == 0 && z == 0) 
+                                        for(size_t i = 0; i < objects.size(); i++) 
+                                            for(size_t j = i + 1 ; j < objects.size(); j++) collisionPairs.emplace_back(objects[i],objects[j]);
+                                    else 
+                                        for(EngineGameObject* object : objects) 
+                                            for(EngineGameObject* collider : it->second) collisionPairs.emplace_back(object,collider);
                                 }
                     }
                     EngineCollision::PrepareFrame(gameObjects);
                     auto collisions=EngineCollision::CheckCollisionsParallel(collisionPairs);
-                    for(const auto& [object,collider]:collisions){
-                        EngineCollision::DealWithCollision(object,collider);
-                        EngineCollision::DealWithCollision(collider,object);
-                    }
+                    for(const auto& collision:collisions)
+                        EngineCollision::DealWithCollision(collision.object, collision.collider, collision.collision);
                 }
                 uboBuffers[frameIndex]->writeToBuffer(&ubo);
                 uboBuffers[frameIndex]->flush();
                 engineRenderer.beginSwapChainRenderPass(commandBuffer);
                 simpleRenderSystem.renderGameObjects(gameObjects, frameInfo);
                 if(fpsLimited){
-                    framesLeftInSecond--;
-                    int timeToWait =  (1.0f / framesLeftInSecond - frameTime) * 1000;
-                    std::this_thread::sleep_for(std::chrono::milliseconds(timeToWait));
+                    nextFrame += std::chrono::duration_cast<std::chrono::steady_clock::duration>(frameDuration);
+                    std::this_thread::sleep_until(nextFrame);
+                    if(std::chrono::steady_clock::now() > nextFrame + frameDuration) nextFrame = std::chrono::steady_clock::now();
                 }
                 engineRenderer.endSwapChainRenderPass(commandBuffer);
                 engineRenderer.endFrame();

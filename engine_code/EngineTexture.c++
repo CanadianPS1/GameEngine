@@ -6,9 +6,13 @@ namespace engine{
         VkBuffer stagingBuffer;
         VkDeviceMemory stagingMemory;
         VkDeviceSize imageSize = static_cast<VkDeviceSize>(width) * height * 4;
-        engineDevice.createBuffer(imageSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+        engineDevice.createBuffer(
+            imageSize, 
+            VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-            stagingBuffer, stagingMemory);
+            stagingBuffer, 
+            stagingMemory
+        );
         void* data;
         vkMapMemory(engineDevice.device(), stagingMemory, 0, imageSize, 0, &data);
         std::memcpy(data, pixels.data(), static_cast<std::size_t>(imageSize));
