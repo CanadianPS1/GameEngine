@@ -16,6 +16,9 @@ namespace engine{
             void renderGameObjects(std::vector<EngineGameObject*> gameObjects, FrameInfo& frameInfo);
             VkDescriptorSetLayout getMeshSetLayout() const {return meshSetLayout->getDescriptorSetLayout();}
             void setMeshDescriptorPool(EngineDescriptorPool& pool);
+            VkPipelineLayout skyboxPipelineLayout = VK_NULL_HANDLE;
+            std::unique_ptr<EnginePipeline> skyboxPipeline;
+            float skyboxTime = 0.f;
         private:
             void createPipelineLayout(VkDescriptorSetLayout globalSetLayout, VkDescriptorSetLayout textureSetLayout);
             void createPipeline(VkRenderPass renderPass);
