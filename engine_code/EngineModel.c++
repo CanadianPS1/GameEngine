@@ -171,64 +171,42 @@ namespace engine{
             int width,height,channels;
             stbi_uc* pixels = stbi_load(filepath.c_str(),&width,&height,&channels,STBI_rgb_alpha);
             if(!pixels) throw std::runtime_error("Failed to load PNG");
+            DecodedTexture texture{};
+            texture.width = width;
+            texture.height = height;
+            texture.pixels.assign(pixels,pixels + static_cast<size_t>(width) * height * 4);
+            stbi_image_free(pixels);
+            textures.push_back(std::move(texture));
+            float aspect = static_cast<float>(width) / height;
+            float halfWidth = aspect >= 1.f ? 0.5f : aspect * 0.5f;
+            float halfHeight = aspect >= 1.f ? 0.5f / aspect : 0.5f;
+            vertices.resize(4);
+            vertices[0].position = {-halfWidth,halfHeight,0.f};
+            vertices[1].position = {halfWidth,halfHeight,0.f};
+            vertices[2].position = {halfWidth,-halfHeight,0.f};
+            vertices[3].position = {-halfWidth,-halfHeight,0.f};
+            vertices[0].uv = {0.f,0.f};
+            vertices[1].uv = {1.f,0.f};
+            vertices[2].uv = {1.f,1.f};
+            vertices[3].uv = {0.f,1.f};
+            for(auto& vertex : vertices){
+                vertex.color = {1.f,1.f,1.f};
+                vertex.normal = {0.f,0.f,1.f};
+            }
+            indices = {0,1,2,0,2,3};
             Primitive modelPrimitive{};
             modelPrimitive.firstVertex = 0;
             modelPrimitive.firstIndex = 0;
-            for(int y = 0; y < height; y++){
-                for(int x = 0; x < width; x++){
-                    int pixelIndex = (y * width + x) * 4;
-                    float alpha = pixels[pixelIndex + 3] / 255.f;
-                    if(alpha == 0.f) continue;
-                    glm::vec3 color{
-                        pixels[pixelIndex] / 255.f,
-                        pixels[pixelIndex + 1] / 255.f,
-                        pixels[pixelIndex + 2] / 255.f
-                    };
-                    float x0 = static_cast<float>(x) / width - 0.5f;
-                    float x1 = static_cast<float>(x + 1) / width - 0.5f;
-                    float y0 = (static_cast<float>(height) * 0.5f - y) / width;
-                    float y1 = (static_cast<float>(height) * 0.5f - y - 1.f) / width;
-                    uint32_t baseVertex = static_cast<uint32_t>(vertices.size());
-                    vertices.resize(vertices.size() + 4);
-                    vertices[baseVertex].position = {x0,y0,0.f};
-                    vertices[baseVertex + 1].position = {x1,y0,0.f};
-                    vertices[baseVertex + 2].position = {x1,y1,0.f};
-                    vertices[baseVertex + 3].position = {x0,y1,0.f};
-                    for(uint32_t i = 0; i < 4; i++){
-                        vertices[baseVertex + i].color = color;
-                        vertices[baseVertex + i].normal = {0.f,0.f,1.f};
-                    }
-                    indices.insert(indices.end(),{
-                        baseVertex,baseVertex + 1,baseVertex + 2,
-                        baseVertex,baseVertex + 2,baseVertex + 3
-                    });
-                }
-            }
-            stbi_image_free(pixels);
-            modelPrimitive.vertexCount = static_cast<uint32_t>(vertices.size());
-            modelPrimitive.indexCount = static_cast<uint32_t>(indices.size());
-            constexpr uint32_t trianglesPerBatch = 85;
-            uint32_t triangleCount = modelPrimitive.indexCount / 3;
-            for(uint32_t firstTriangle = 0; firstTriangle < triangleCount; firstTriangle += trianglesPerBatch){
-                uint32_t count = std::min(trianglesPerBatch,triangleCount - firstTriangle);
-                glm::vec3 minBounds{std::numeric_limits<float>::max()};
-                glm::vec3 maxBounds{std::numeric_limits<float>::lowest()};
-                for(uint32_t i = 0; i < count * 3; i++){
-                    uint32_t vertexIndex = indices[firstTriangle * 3 + i];
-                    const auto& position = vertices[vertexIndex].position;
-                    minBounds = glm::min(minBounds,position);
-                    maxBounds = glm::max(maxBounds,position);
-                }
-                glm::vec3 center = (minBounds + maxBounds) * 0.5f;
-                float radius = glm::length(maxBounds - center);
-                modelPrimitive.batchBounds.push_back({glm::vec4(center,radius)});
-            }
-            if(modelPrimitive.indexCount > 0) primitives.push_back(modelPrimitive);
+            modelPrimitive.vertexCount = 4;
+            modelPrimitive.indexCount = 6;
+            modelPrimitive.textureIndex = 0;
+            glm::vec3 center{0.f};
+            float radius = glm::length(glm::vec3(halfWidth,halfHeight,0.f));
+            modelPrimitive.batchBounds.push_back({glm::vec4(center,radius)});
             std::vector<glm::vec3> positions;
-            positions.reserve(modelPrimitive.vertexCount);
-            for(uint32_t i = 0; i < modelPrimitive.vertexCount; i++) positions.push_back(vertices[i].position);
+            for(const auto& vertex : vertices) positions.push_back(vertex.position);
             modelPrimitive.convexHull.Generate(positions);
-            if(modelPrimitive.indexCount > 0) primitives.push_back(std::move(modelPrimitive));
+            primitives.push_back(std::move(modelPrimitive));
             return;
         }
         fastgltf::Parser parser;

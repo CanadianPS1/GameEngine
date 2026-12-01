@@ -27,6 +27,7 @@ namespace engine{
             std::unique_ptr<EnginePipeline> engineTwoDPipeline;
             std::unique_ptr<EnginePipeline> engineMeshPipeline;
             std::unique_ptr<EnginePipeline> engineTessPipeline;
+            std::unique_ptr<EnginePipeline> engineFogPipeline;
             VkPipelineLayout pipelineLayout;
             VkDescriptorSetLayout textureSetLayout;
             std::unique_ptr<EngineDescriptorSetLayout> meshSetLayout;

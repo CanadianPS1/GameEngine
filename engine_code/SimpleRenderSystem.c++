@@ -120,27 +120,49 @@ namespace engine{
             "../shaders/Skybox.frag.spv",
             skyboxConfig
         );
+        PipelineConfigInfo fogConfig{};
+        EnginePipeline::defultPipelineConfigInfo(fogConfig);
+        fogConfig.renderPass = renderPass;
+        fogConfig.pipelineLayout = pipelineLayout;
+        fogConfig.colorBlendAttachment.blendEnable = VK_TRUE;
+        fogConfig.colorBlendAttachment.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+        fogConfig.colorBlendAttachment.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+        fogConfig.colorBlendAttachment.colorBlendOp = VK_BLEND_OP_ADD;
+        fogConfig.colorBlendAttachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+        fogConfig.colorBlendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+        fogConfig.colorBlendAttachment.alphaBlendOp = VK_BLEND_OP_ADD;
+        fogConfig.depthStencilInfo.depthTestEnable = VK_TRUE;
+        fogConfig.depthStencilInfo.depthWriteEnable = VK_FALSE;
+        engineFogPipeline = std::make_unique<EnginePipeline>(
+            engineDevice,
+            "../shaders/Fog.task.spv",
+            "../shaders/Fog.mesh.spv",
+            "../shaders/Fog.frag.spv",
+            fogConfig
+        );
     }
     void SimpleRenderSystem::renderGameObjects(std::vector<EngineGameObject*> gameObjects, FrameInfo& frameInfo){
-        skyboxTime += frameInfo.frameTime;
-        skyboxPipeline->bind(frameInfo.commandBuffer);
-        SkyboxPushConstantData skyboxPush{};
-        glm::mat4 view = frameInfo.camera.getView();
-        glm::mat4 projection = frameInfo.camera.getProjection();
-        skyboxPush.inverseViewProjection = glm::inverse(projection * view);
-        skyboxPush.cameraPositionTime = glm::vec4(
-            glm::vec3(glm::inverse(view)[3]),
-            skyboxTime
-        );
-        vkCmdPushConstants(
-            frameInfo.commandBuffer,
-            skyboxPipelineLayout,
-            VK_SHADER_STAGE_FRAGMENT_BIT,
-            0,
-            sizeof(SkyboxPushConstantData),
-            &skyboxPush
-        );
-        vkCmdDraw(frameInfo.commandBuffer, 3, 1, 0, 0);
+        if(!gameObjects.empty() && gameObjects[0]->skybox){
+            skyboxTime += frameInfo.frameTime;
+            skyboxPipeline->bind(frameInfo.commandBuffer);
+            SkyboxPushConstantData skyboxPush{};
+            glm::mat4 view = frameInfo.camera.getView();
+            glm::mat4 projection = frameInfo.camera.getProjection();
+            skyboxPush.inverseViewProjection = glm::inverse(projection * view);
+            skyboxPush.cameraPositionTime = glm::vec4(
+                glm::vec3(glm::inverse(view)[3]),
+                skyboxTime
+            );
+            vkCmdPushConstants(
+                frameInfo.commandBuffer,
+                skyboxPipelineLayout,
+                VK_SHADER_STAGE_FRAGMENT_BIT,
+                0,
+                sizeof(SkyboxPushConstantData),
+                &skyboxPush
+            );
+            vkCmdDraw(frameInfo.commandBuffer, 3, 1, 0, 0);
+        }
         std::vector<EngineGameObject*> meshObjects;
         std::vector<EngineGameObject*> tessObjects;
         std::vector<EngineGameObject*> twoDObjects;
@@ -149,31 +171,29 @@ namespace engine{
             else if(obj->renderType == "tess") tessObjects.push_back(obj);
             else if(obj->renderType == "twoD") twoDObjects.push_back(obj);
         }
-        for(auto* obj : tessObjects){
-            engineTessPipeline->bind(frameInfo.commandBuffer);
-            vkCmdBindDescriptorSets(
+        skyboxTime+=frameInfo.frameTime;
+        engineTessPipeline->bind(frameInfo.commandBuffer);
+        vkCmdBindDescriptorSets(
+            frameInfo.commandBuffer,
+            VK_PIPELINE_BIND_POINT_GRAPHICS,
+            pipelineLayout,0,1,
+            &frameInfo.globalDescriptorSet,0,nullptr
+        );
+        for(auto* obj:tessObjects){
+            if(!obj->visible||!obj->model) continue;
+            obj->model->bind(frameInfo.commandBuffer);
+            SimplePushConstantData push{};
+            push.modelMatrix=obj->transform.mat4();
+            push.normalMatrix=obj->transform.normalMatrix();
+            push.time=skyboxTime;
+            vkCmdPushConstants(
                 frameInfo.commandBuffer,
-                VK_PIPELINE_BIND_POINT_GRAPHICS,
-                pipelineLayout, 0, 1,
-                &frameInfo.globalDescriptorSet, 0, nullptr
+                pipelineLayout,
+                VK_SHADER_STAGE_VERTEX_BIT|
+                VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT,
+                0,sizeof(SimplePushConstantData),&push
             );
-            for(auto* obj : tessObjects){
-                if(!obj->visible || !obj->model) continue;
-                obj->model->bind(frameInfo.commandBuffer);
-                SimplePushConstantData push{};
-                push.modelMatrix = obj->transform.mat4();
-                push.normalMatrix = obj->transform.normalMatrix();
-                vkCmdPushConstants(
-                    frameInfo.commandBuffer,
-                    pipelineLayout,
-                    VK_SHADER_STAGE_VERTEX_BIT |
-                    VK_SHADER_STAGE_FRAGMENT_BIT |
-                    VK_SHADER_STAGE_TASK_BIT_EXT |
-                    VK_SHADER_STAGE_MESH_BIT_EXT,
-                    0, sizeof(SimplePushConstantData), &push
-                );
-                obj->model->draw(frameInfo.commandBuffer, pipelineLayout);
-            }
+            obj->model->draw(frameInfo.commandBuffer,pipelineLayout);
         }
         for(auto* obj : meshObjects){
             engineMeshPipeline->bind(frameInfo.commandBuffer);
@@ -210,16 +230,34 @@ namespace engine{
                 }
             }
         }
+        auto drawMeshTasks = reinterpret_cast<PFN_vkCmdDrawMeshTasksEXT>(
+            vkGetDeviceProcAddr(engineDevice.device(), "vkCmdDrawMeshTasksEXT")
+        );
+        if(!drawMeshTasks) throw std::runtime_error("Failed to load vkCmdDrawMeshTasksEXT");
+        engineFogPipeline->bind(frameInfo.commandBuffer);
+        vkCmdBindDescriptorSets(
+            frameInfo.commandBuffer,
+            VK_PIPELINE_BIND_POINT_GRAPHICS,
+            pipelineLayout,
+            0,
+            1,
+            &frameInfo.globalDescriptorSet,
+            0,
+            nullptr
+        );
+        drawMeshTasks(frameInfo.commandBuffer, 1, 1, 1);
         for(auto* obj : twoDObjects){
-            if(!obj->visible) continue;
+            if(!obj->visible || !obj->model) continue;
             engineTwoDPipeline->bind(frameInfo.commandBuffer);
-            vkCmdBindDescriptorSets(frameInfo.commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout,0 , 1, &frameInfo.globalDescriptorSet, 0, nullptr);
+            vkCmdBindDescriptorSets(frameInfo.commandBuffer,VK_PIPELINE_BIND_POINT_GRAPHICS,pipelineLayout,0,1,&frameInfo.globalDescriptorSet,0,nullptr);
+            VkDescriptorSet textureSet = obj->model->getTextureDescriptorSet(0);
+            vkCmdBindDescriptorSets(frameInfo.commandBuffer,VK_PIPELINE_BIND_POINT_GRAPHICS,pipelineLayout,1,1,&textureSet,0,nullptr);
             SimplePushConstantData push{};
             push.modelMatrix = obj->transform.mat4();
             push.normalMatrix = obj->transform.normalMatrix();
-            vkCmdPushConstants(frameInfo.commandBuffer, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_TASK_BIT_EXT | VK_SHADER_STAGE_MESH_BIT_EXT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(SimplePushConstantData), &push);
+            vkCmdPushConstants(frameInfo.commandBuffer,pipelineLayout,VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT,0,sizeof(SimplePushConstantData),&push);
             obj->model->bind(frameInfo.commandBuffer);
-            obj->model->draw(frameInfo.commandBuffer, pipelineLayout);
+            obj->model->draw(frameInfo.commandBuffer,pipelineLayout);
         }
     }
 }

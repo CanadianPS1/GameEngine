@@ -22,13 +22,10 @@ namespace engine{
         std::shared_ptr<EngineModel> engineModel = EngineModel::createModelFromFile(*Sceen::engineDevice, modelPath);
         object->name = modelName;
         if(engineModel) object->model = std::move(engineModel);
-        if(!threeDementionalTranslation) object->twoDementional = true;
-        if(threeDementionalTranslation) object->transform.translation = *threeDementionalTranslation;
-        else if(twoDementionalTranslation) object->transform.translation = {*twoDementionalTranslation, 0};
-        if(threeDementionalScale) object->transform.scale = *threeDementionalScale;
-        else if(twoDementionalScale) object->transform.scale = {*twoDementionalScale, 0};
-        if(threeDementionalRotation) object->transform.rotation = *threeDementionalRotation;
-        else if(twoDementionalRotation) object->transform.rotation = {*twoDementionalRotation, 0};
+        object->twoDementional = true;
+        object->transform.translation = *threeDementionalTranslation;
+        object->transform.scale = *threeDementionalScale;
+        object->transform.rotation = *threeDementionalRotation;
         gameObjects.push_back(object);
         return gameObjects.back();
     }

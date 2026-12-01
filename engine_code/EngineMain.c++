@@ -116,7 +116,7 @@ namespace engine{
                 fps = 0;
                 if(fpsLimited) framesLeftInSecond = fpsMax;
             }
-            if(EngineCamera::mainCamera != nullptr) cameraController.moveInPlaneXZ(engineWindow.getGLFWwindow(), frameTime, *EngineCamera::mainCamera->viewerObject);
+            //if(EngineCamera::mainCamera != nullptr) cameraController.moveInPlaneXZ(engineWindow.getGLFWwindow(), frameTime, *EngineCamera::mainCamera->viewerObject);
             if(firstFrame){
                 if(startMethods.size() > 0) for(std::function<void()> method : startMethods) method();
                 firstFrame = false;

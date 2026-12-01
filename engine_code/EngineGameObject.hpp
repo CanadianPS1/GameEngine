@@ -47,6 +47,7 @@ namespace engine{
             float dragCoefficient = 1.05;
             float terminalVelocity = 100;
             float restitution = 0.2f;
+            bool skybox = true;
             glm::vec3 angularVelocity{0.f};
             glm::vec3 angularAcceleration{0.f};
             glm::vec3 torque{0.f};
